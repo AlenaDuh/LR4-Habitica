@@ -1,0 +1,919 @@
+{
+  "info": {
+    "name": "ЛР4 — Habitica API",
+    "description": "Тесты для локального стенда Habitica. Запускай по порядку, начиная с API-01. API-12–15 проверяют жизненный цикл привычки.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api/v3"
+    },
+    {
+      "key": "testPassword",
+      "value": "Local-Lab4-2026-demo!"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const baseUrl = pm.variables.get('baseUrl');",
+          "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):\\d+\\/api\\/v3$/.test(baseUrl)) {",
+          "    console.error('Укажи адрес локального стенда Habitica.');",
+          "    pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "API-01 Создать тестовый аккаунт",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const suffix = Date.now().toString(36).slice(-8) + Math.random().toString(36).slice(2, 5);",
+              "pm.collectionVariables.set('testUsername', 'lab4_' + suffix);",
+              "pm.collectionVariables.set('testEmail', 'lab4_' + suffix + '@example.com');",
+              "['registeredId', 'userId', 'apiToken', 'taskId'].forEach(function (key) {",
+              "    pm.collectionVariables.unset(key);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "",
+              "pm.test(\"Аккаунт создан\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(true);",
+              "    const data = response.data;",
+              "    pm.expect(data).to.be.an('object');",
+              "    pm.expect(data._id || data.id).to.be.a('string').and.not.empty;",
+              "    pm.collectionVariables.set('registeredId', data._id || data.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-client",
+            "value": "habitica-lab4-local"
+          }
+        ],
+        "url": "{{baseUrl}}/user/auth/local/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{testUsername}}\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"confirmPassword\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "API-02 Отклонить некорректный email",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "",
+              "pm.test(\"API вернул JSON с ошибкой\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(false);",
+              "    pm.expect(response.error).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-client",
+            "value": "habitica-lab4-local"
+          }
+        ],
+        "url": "{{baseUrl}}/user/auth/local/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{testUsername}}_bad\",\n  \"email\": \"not-an-email\",\n  \"password\": \"{{testPassword}}\",\n  \"confirmPassword\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "API-03 Отклонить повторный email",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "",
+              "pm.test(\"API вернул JSON с ошибкой\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(false);",
+              "    pm.expect(response.error).to.be.a('string').and.not.empty;",
+              "});",
+              "",
+              "pm.test(\"Причина отказа относится к занятому email\", function () {",
+              "    const response = pm.response.json();",
+              "    const detail = JSON.stringify([response.error, response.message, response.errors]);",
+              "    pm.expect(/email|e-mail/i.test(detail)).to.eql(true);",
+              "    pm.expect(/taken|already|exist|in use|duplicate|not available/i.test(detail)).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-client",
+            "value": "habitica-lab4-local"
+          }
+        ],
+        "url": "{{baseUrl}}/user/auth/local/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{testUsername}}_dup\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"confirmPassword\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "API-04 Войти в тестовый аккаунт",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Вход возвращает ID зарегистрированного пользователя и токен\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(true);",
+              "    const data = response.data;",
+              "    const userId = data.id || data._id;",
+              "    pm.expect(userId).to.be.a('string').and.not.empty;",
+              "    pm.expect(userId).to.eql(pm.collectionVariables.get('registeredId'));",
+              "    pm.expect(data.apiToken).to.be.a('string').and.not.empty;",
+              "    pm.collectionVariables.set('userId', userId);",
+              "    pm.collectionVariables.set('apiToken', data.apiToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-client",
+            "value": "habitica-lab4-local"
+          }
+        ],
+        "url": "{{baseUrl}}/user/auth/local/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "API-05 Отклонить неверный пароль",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "",
+              "pm.test(\"API вернул JSON с ошибкой\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(false);",
+              "    pm.expect(response.error).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-client",
+            "value": "habitica-lab4-local"
+          }
+        ],
+        "url": "{{baseUrl}}/user/auth/local/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{testEmail}}\",\n  \"password\": \"Wrong-Lab4-password!\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "API-06 Запретить получение профиля без токена",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "",
+              "pm.test(\"API вернул JSON с ошибкой\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(false);",
+              "    pm.expect(response.error).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "x-client",
+            "value": "{{userId}}-Lab4"
+          },
+          {
+            "key": "x-api-user",
+            "value": "{{userId}}"
+          }
+        ],
+        "url": "{{baseUrl}}/user"
+      }
+    },
+    {
+      "name": "API-07 Запретить получение профиля с неверным токеном",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "",
+              "pm.test(\"API вернул JSON с ошибкой\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(false);",
+              "    pm.expect(response.error).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "x-client",
+            "value": "{{userId}}-Lab4"
+          },
+          {
+            "key": "x-api-user",
+            "value": "{{userId}}"
+          },
+          {
+            "key": "x-api-key",
+            "value": "00000000-0000-4000-8000-000000000000"
+          }
+        ],
+        "url": "{{baseUrl}}/user"
+      }
+    },
+    {
+      "name": "API-08 Отклонить имя из 21 символов",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const username = pm.collectionVariables.get('testUsername');",
+              "pm.collectionVariables.set('longUsername', username.padEnd(21, 'a'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "",
+              "pm.test(\"API вернул JSON с ошибкой\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(false);",
+              "    pm.expect(response.error).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-client",
+            "value": "habitica-lab4-local"
+          }
+        ],
+        "url": "{{baseUrl}}/user/auth/local/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{longUsername}}\",\n  \"email\": \"{{testUsername}}_21@example.com\",\n  \"password\": \"{{testPassword}}\",\n  \"confirmPassword\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "API-09 Получить профиль и проверить структуру",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Профиль имеет ожидаемую структуру\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(true);",
+              "    const data = response.data;",
+              "    pm.expect(data._id || data.id).to.eql(pm.collectionVariables.get('userId'));",
+              "    pm.expect(data.profile).to.be.an('object');",
+              "    pm.expect(data.profile.name).to.be.a('string');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "x-client",
+            "value": "{{userId}}-Lab4"
+          },
+          {
+            "key": "x-api-user",
+            "value": "{{userId}}"
+          },
+          {
+            "key": "x-api-key",
+            "value": "{{apiToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/user"
+      }
+    },
+    {
+      "name": "API-10 Обратиться к отсутствующему маршруту",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "x-client",
+            "value": "{{userId}}-Lab4"
+          },
+          {
+            "key": "x-api-user",
+            "value": "{{userId}}"
+          },
+          {
+            "key": "x-api-key",
+            "value": "{{apiToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/lab4-no-such-route"
+      }
+    },
+    {
+      "name": "API-11 Принять имя из 20 символов",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const username = pm.collectionVariables.get('testUsername');",
+              "pm.collectionVariables.set('limitUsername', username.padEnd(20, 'a'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "",
+              "pm.test(\"Аккаунт с именем на границе создан\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(true);",
+              "    const data = response.data;",
+              "    pm.expect(data).to.be.an('object');",
+              "    pm.expect(data._id || data.id).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-client",
+            "value": "habitica-lab4-local"
+          }
+        ],
+        "url": "{{baseUrl}}/user/auth/local/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{limitUsername}}\",\n  \"email\": \"{{testUsername}}_20@example.com\",\n  \"password\": \"{{testPassword}}\",\n  \"confirmPassword\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "API-12 Создать привычку",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset('taskId');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "",
+              "pm.test(\"Сохранены тип, название и идентификатор привычки\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(true);",
+              "    const data = response.data;",
+              "    pm.expect(data.type).to.eql('habit');",
+              "    pm.expect(data.text).to.eql('Тестовая привычка для ЛР4');",
+              "    const taskId = data._id || data.id;",
+              "    pm.expect(taskId).to.be.a('string').and.not.empty;",
+              "    pm.collectionVariables.set('taskId', taskId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-client",
+            "value": "{{userId}}-Lab4"
+          },
+          {
+            "key": "x-api-user",
+            "value": "{{userId}}"
+          },
+          {
+            "key": "x-api-key",
+            "value": "{{apiToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks/user",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Тестовая привычка для ЛР4\",\n  \"type\": \"habit\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "API-13 Прочитать созданную привычку",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Сервер возвращает именно созданную привычку\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(true);",
+              "    const data = response.data;",
+              "    pm.expect(data._id || data.id).to.eql(pm.collectionVariables.get('taskId'));",
+              "    pm.expect(data.text).to.eql('Тестовая привычка для ЛР4');",
+              "    pm.expect(data.type).to.eql('habit');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "x-client",
+            "value": "{{userId}}-Lab4"
+          },
+          {
+            "key": "x-api-user",
+            "value": "{{userId}}"
+          },
+          {
+            "key": "x-api-key",
+            "value": "{{apiToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks/{{taskId}}"
+      }
+    },
+    {
+      "name": "API-14 Удалить привычку из текущего прогона",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Habitica подтвердила удаление\", function () {",
+              "    const response = pm.response.json();",
+              "    pm.expect(response.success).to.eql(true);",
+              "    const data = response.data;",
+              "    pm.expect(data).to.be.an('object');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "x-client",
+            "value": "{{userId}}-Lab4"
+          },
+          {
+            "key": "x-api-user",
+            "value": "{{userId}}"
+          },
+          {
+            "key": "x-api-key",
+            "value": "{{apiToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks/{{taskId}}"
+      }
+    },
+    {
+      "name": "API-15 Убедиться, что привычка удалена",
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept-Language",
+            "value": "en"
+          },
+          {
+            "key": "x-client",
+            "value": "{{userId}}-Lab4"
+          },
+          {
+            "key": "x-api-user",
+            "value": "{{userId}}"
+          },
+          {
+            "key": "x-api-key",
+            "value": "{{apiToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/tasks/{{taskId}}"
+      }
+    }
+  ]
+}

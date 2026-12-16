@@ -1,0 +1,12 @@
+{
+  "name": "habitica-lab4",
+  "version": "1.0.0",
+  "description": "REST API tests for a local Habitica instance",
+  "scripts": {
+    "test": "node -e \"require('node:fs').mkdirSync('reports', { recursive: true })\" && newman run habitica-lab4.postman_collection.json --reporters cli,junit --reporter-junit-export reports/newman.xml"
+  },
+  "devDependencies": {
+    "newman": "6.2.3"
+  },
+  "private": true
+}
